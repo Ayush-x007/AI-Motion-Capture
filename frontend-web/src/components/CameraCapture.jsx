@@ -21,6 +21,7 @@ export default function CameraCapture({ disabled, onRecordingComplete }) {
 
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  const [facingMode, setFacingMode] = useState("user"); // "user" = front, "environment" = back
   const [phase, setPhase] = useState("idle"); // idle | countdown | recording
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   const [elapsed, setElapsed] = useState(0);
@@ -145,18 +146,28 @@ export default function CameraCapture({ disabled, onRecordingComplete }) {
     setPhaseBoth("idle");
   };
 
+  const switchCamera = () => {
+    setCameraReady(false); // pauses detection until the other camera has started
+    setCameraError("");
+    setMessage("");
+    const canvas = canvasRef.current;
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    setFacingMode((mode) => (mode === "user" ? "environment" : "user"));
+  };
+
   const modelStatus = error ? `Model failed to load: ${error}` : loading ? "Loading AI model…" : "";
 
   return (
     <div>
       <div className="video-wrap">
-        {/* The wrapper is flipped with CSS so it behaves like a mirror; the recorded data is NOT flipped. */}
-        <div className="mirror">
+        {/* The front camera is flipped with CSS so it behaves like a mirror; the recorded data is NOT flipped. */}
+        <div className={facingMode === "user" ? "mirror" : "mirror rear"}>
           <Webcam
+            key={facingMode} // restarts the stream when the camera changes
             ref={webcamRef}
             audio={false}
             mirrored={false}
-            videoConstraints={{ width: 640, height: 480, facingMode: "user" }}
+            videoConstraints={{ width: 640, height: 480, facingMode }}
             onUserMedia={() => setCameraReady(true)}
             onUserMediaError={(e) => setCameraError(e?.message || "Camera permission denied")}
           />
@@ -171,9 +182,14 @@ export default function CameraCapture({ disabled, onRecordingComplete }) {
 
       <div className="row">
         {phase === "idle" && (
-          <button className="btn primary" disabled={disabled || !landmarker || !cameraReady} onClick={startRecording}>
-            Start recording
-          </button>
+          <>
+            <button className="btn primary" disabled={disabled || !landmarker || !cameraReady} onClick={startRecording}>
+              Start recording
+            </button>
+            <button type="button" className="btn" disabled={!cameraReady && !cameraError} onClick={switchCamera}>
+              🔄 Switch camera
+            </button>
+          </>
         )}
         {phase === "countdown" && (
           <button className="btn" onClick={cancelCountdown}>
